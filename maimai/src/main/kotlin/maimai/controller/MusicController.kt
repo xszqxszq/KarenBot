@@ -446,9 +446,12 @@ class MusicController(
                 val (music, difficulty) = selectMusic("谱面确认", raw.trim(), true)
                     ?: return@runCatching
                 val target = difficulty ?: MusicDifficulty.Master
-                music.charts.getOrNull(target.value)
-                    ?: throw NotFoundException("该歌曲没有可预览的谱面")
-                generatePreview(music.id, target.value)
+                val chart = if (target == MusicDifficulty.Utage)
+                    music.charts.firstOrNull()
+                else
+                    music.charts.getOrNull(target.value)
+                chart ?: throw NotFoundException("该歌曲没有可预览的谱面")
+                reply(chart.previewUrl)
             }.onFailure { e ->
                 handleError(this, e, null)
             }

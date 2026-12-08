@@ -32,6 +32,20 @@ class ChartInfo(
     var fitLevelValue: Double = 0.0
 
     /**
+     * 落雪查分器的谱面确认页面
+     */
+    val previewUrl: String
+        get() = buildString {
+            append("https://maimai.lxns.net/chart?game=maimai")
+            append("&chart_id=${
+                if (music.genre == MusicGenre.Utage) music.id else music.resourceId
+            }")
+            append("&difficulty=${
+                if (difficulty == MusicDifficulty.Utage) 0 else difficulty.value
+            }")
+        }
+
+    /**
      * 文本版谱面信息
      *
      * @return 谱面信息
@@ -89,11 +103,7 @@ class ChartInfo(
         appendLine("> **总DX分:** $maxDeluxeScore")
     }), Keyboard.create {
         row {
-            callback(
-                label = "谱面确认",
-                data = "${music.id}\n${difficulty.value}",
-                id = "maimai/preview"
-            )
+            link("谱面确认", previewUrl)
         }
     })
 }
