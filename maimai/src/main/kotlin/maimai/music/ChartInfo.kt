@@ -37,9 +37,7 @@ class ChartInfo(
     val previewUrl: String
         get() = buildString {
             append("https://maimai.lxns.net/chart?game=maimai")
-            append("&chart_id=${
-                if (music.genre == MusicGenre.Utage) music.id else music.resourceId
-            }")
+            append("&chart_id=${music.id}")
             append("&difficulty=${
                 if (difficulty == MusicDifficulty.Utage) 0 else difficulty.value
             }")
