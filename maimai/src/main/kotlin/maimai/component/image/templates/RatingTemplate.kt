@@ -3,6 +3,7 @@ package xyz.xszq.bot.maimai.component.image.templates
 import korlibs.io.util.toStringDecimal
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Image
+import xyz.xszq.bot.maimai.component.MaimaiData
 import xyz.xszq.bot.maimai.component.image.FilterParams
 import xyz.xszq.bot.maimai.component.image.RatingRenderParams
 import xyz.xszq.bot.maimai.music.*
@@ -25,7 +26,7 @@ import kotlin.math.min
 class RatingTemplate(
     private val manager: TemplateManager,
     private val resourcePath: String,
-    private val newestVersion: GameVersion
+    private val maimaiData: MaimaiData
 ) {
     /**
      * 绘制标题
@@ -125,36 +126,47 @@ class RatingTemplate(
         val newCount = 15
         val oldCount = total - newCount
         val isOldRating = total < 50
+        val applyApBonus = Rating.usesApBonus(
+            filterParams ?.newestVersion ?: maimaiData.newestVersion
+        )
 
         when {
             isOldRating && filterParams ?.isFitLevelValue == false -> allRecords.forEach { record ->
                 record.rating = Rating.calcOld(record.chart, record.achievement)
             }
             !isOldRating && filterParams ?.isFitLevelValue == true -> allRecords.forEach { record ->
-                record.rating = Rating.calc(record.chart.fitLevelValue, record.achievement)
+                record.rating = Rating.calc(
+                    levelValue = record.chart.fitLevelValue,
+                    achievement = record.achievement,
+                    comboStatus = record.comboStatus,
+                    applyApBonus = applyApBonus
+                )
             }
             isOldRating && filterParams ?.isFitLevelValue == true -> allRecords.forEach { record ->
                 record.rating = Rating.calcOld(record.chart.fitLevelValue, record.achievement)
             }
         }
 
+        val newVersions = filterParams ?.let {
+            maimaiData.newVersions(it.newestVersion)
+        } ?: emptyList()
         val bests = allRecords.take(total)
         val isNewDisabled = when {
             filterParams == null -> false
             filterParams.isAllRequired == false -> false
             filterParams.isAllRequired == true -> true
-            filterParams.newestVersion == newestVersion ->
-                allRecords.filter { it.music.version == filterParams.newestVersion }.size < newCount
-            allRecords.none { it.music.version != filterParams.newestVersion } -> true
+            filterParams.newestVersion == maimaiData.newestVersion ->
+                allRecords.count { it.music.version in newVersions } < newCount
+            allRecords.none { it.music.version !in newVersions } -> true
             else -> false
         }
 
         val oldRecords =
             if (isNewDisabled) bests.take(oldCount)
-            else allRecords.filter { it.music.version != filterParams ?.newestVersion }.take(oldCount)
+            else allRecords.filter { it.music.version !in newVersions }.take(oldCount)
         val newRecords =
             if (isNewDisabled) bests.subList(min(oldCount,oldRecords.size), bests.size)
-            else allRecords.filter { it.music.version == filterParams ?.newestVersion }.take(newCount)
+            else allRecords.filter { it.music.version in newVersions }.take(newCount)
 
         val oldRating = oldRecords.sumOf { it.rating }
         val newRating = newRecords.sumOf { it.rating }
@@ -203,10 +215,16 @@ class RatingTemplate(
         page: Int
     ): Triple<Image, Int, Int> {
         val pageSize = 50
+        val applyApBonus = Rating.usesApBonus(filterParams.newestVersion)
 
         if (filterParams.isFitLevelValue)
             allRecords.forEach { record ->
-                record.rating = Rating.calc(record.chart.fitLevelValue, record.achievement)
+                record.rating = Rating.calc(
+                    levelValue = record.chart.fitLevelValue,
+                    achievement = record.achievement,
+                    comboStatus = record.comboStatus,
+                    applyApBonus = applyApBonus
+                )
             }
 
         val (records, actualPage, totalPages) = allRecords.let { filtered ->

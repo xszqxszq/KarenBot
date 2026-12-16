@@ -6,8 +6,12 @@ import xyz.xszq.bot.assertReplied
 import xyz.xszq.bot.assertRepliedAny
 import xyz.xszq.bot.assertRepliedWithImage
 import xyz.xszq.bot.database.newSuspendedTransaction
+import xyz.xszq.bot.maimai.component.MaimaiData
 import xyz.xszq.bot.maimai.controller.GuessController
 import xyz.xszq.bot.maimai.database.ProberBindTable
+import xyz.xszq.bot.maimai.music.ComboStatus
+import xyz.xszq.bot.maimai.music.GameVersion
+import xyz.xszq.bot.maimai.music.Rating
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -35,6 +39,9 @@ class MaimaiTest : MaimaiDatabaseTest() {
             testB50(sandbox, "maxscore")
             testB50(sandbox)
             testB40(sandbox)
+
+            testB15Versions()
+            testRating()
 
             testScoreList(sandbox)
 
@@ -164,6 +171,41 @@ class MaimaiTest : MaimaiDatabaseTest() {
     private suspend fun testB40(sandbox: BotSandbox) {
         sandbox.clear()
         assertRepliedWithImage(sandbox, sandbox.user() says "/b40")
+    }
+
+    private fun testB15Versions() {
+        val dx2024 = GameVersion(21, "舞萌DX 2024", 24000)
+        val dx2025 = GameVersion(23, "舞萌DX 2025", 25000)
+        val dx2026 = GameVersion(24, "舞萌DX 2026", 25500)
+        val dx2027 = GameVersion(25, "舞萌DX 2027", 26000)
+        val data = MaimaiData()
+        listOf(dx2024, dx2025, dx2026, dx2027).forEach {
+            data.versions[it.name] = it
+        }
+        data.newestVersion = dx2027
+        assertEquals(listOf(dx2024), data.newVersions(dx2024))
+        assertEquals(listOf(dx2025), data.newVersions(dx2025))
+        assertEquals(listOf(dx2026), data.newVersions(dx2026))
+        assertEquals(listOf(dx2027, dx2026), data.newVersions(dx2027))
+        assertEquals(listOf(dx2027, dx2026), data.newVersions())
+        assertEquals(false, Rating.usesApBonus(dx2026))
+        assertEquals(true, Rating.usesApBonus(dx2027))
+    }
+
+    private fun testRating() {
+        val base = Rating.calc(13.0, 1005000)
+        assertEquals(base, Rating.calc(13.0, 1005000, ComboStatus.FullCombo))
+        assertEquals(base + 1, Rating.calc(13.0, 1005000, ComboStatus.AllPerfect))
+        assertEquals(base + 1, Rating.calc(13.0, 1010000, ComboStatus.AllPerfectPlus))
+        assertEquals(
+            base,
+            Rating.calc(
+                levelValue = 13.0,
+                achievement = 1010000,
+                comboStatus = ComboStatus.AllPerfectPlus,
+                applyApBonus = false
+            )
+        )
     }
 
     private suspend fun testLevelList(sandbox: BotSandbox) {

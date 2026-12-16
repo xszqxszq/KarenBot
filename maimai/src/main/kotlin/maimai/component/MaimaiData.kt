@@ -42,9 +42,26 @@ class MaimaiData(
     fun toGameVersion(name: String): GameVersion = versions[name]!!
 
     /**
-     * 本地曲目是否属于最新版本
+     * 获取计入 b15 的版本列表
+     *
+     * 版本 26000 起计入最近两个版本，此前只计入当前版本
+     *
+     * @param version 查询版本
+     * @return 计入 b15 的版本列表
      */
-    fun isNew(localMusicInfo: LocalMusicInfo) = localMusicInfo.version == newestVersion.name
+    fun newVersions(version: GameVersion = newestVersion): List<GameVersion> =
+        if (version.version < B15_TWO_VERSIONS_START)
+            listOf(version)
+        else versions.values
+            .filter { it.version <= version.version }
+            .sortedByDescending { it.version }
+            .take(2)
+
+    /**
+     * 本地曲目是否计入 b15
+     */
+    fun isNew(localMusicInfo: LocalMusicInfo) =
+        newVersions().any { it.name == localMusicInfo.version }
 
     /**
      * 载入本地数据
@@ -155,5 +172,9 @@ class MaimaiData(
             File(dataDir.absolutePath + "/course.json").readText(Charsets.UTF_8)
         ).associateBy { it.id })
         return courses
+    }
+
+    companion object {
+        private const val B15_TWO_VERSIONS_START = 26000
     }
 }

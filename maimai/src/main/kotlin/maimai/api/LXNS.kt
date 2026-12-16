@@ -544,16 +544,25 @@ class LXNS(
             music.genre == MusicGenre.Utage && music.charts.size > 1 -> Rate[achievement / music.charts.size]
             else -> Rate[achievement]
         }
+        val comboStatus = ComboStatus.of(fc)
         val rating = when {
             music.genre == MusicGenre.Utage && music.charts.size > 1 ->
-                Rating.calc(chart, achievement / music.charts.size)
-            else -> Rating.calc(chart, achievement)
+                Rating.calc(
+                    chart = chart,
+                    achievement = achievement / music.charts.size,
+                    comboStatus = comboStatus
+                )
+            else -> Rating.calc(
+                chart = chart,
+                achievement = achievement,
+                comboStatus = comboStatus
+            )
         }
         return Record(
             music = music,
             chart = chart,
             achievement = achievement,
-            comboStatus = ComboStatus.of(fc),
+            comboStatus = comboStatus,
             syncStatus = SyncStatus.of(fs),
             deluxeScore = dxScore,
             rate = rate,

@@ -389,7 +389,11 @@ class MaimaiQuery(
             syncStatus = SyncStatus.FullSyncDeluxePlus,
             deluxeScore = chart.maxDeluxeScore,
             rate = "sssp",
-            rating = Rating.calc(chart, 1010000)
+            rating = Rating.calc(
+                chart = chart,
+                achievement = 1010000,
+                comboStatus = ComboStatus.AllPerfectPlus
+            )
         )
     }.sortedByDescending { it.rating }
 
@@ -421,7 +425,11 @@ class MaimaiQuery(
                 syncStatus = SyncStatus.FullSyncDeluxePlus,
                 deluxeScore = chart.maxDeluxeScore,
                 rate = "sssp",
-                rating = Rating.calc(chart, 1010000)
+                rating = Rating.calc(
+                    chart = chart,
+                    achievement = 1010000,
+                    comboStatus = ComboStatus.AllPerfectPlus
+                )
             )
         }
 

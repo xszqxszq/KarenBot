@@ -38,7 +38,7 @@ class MaimaiImage(
     fun init() {
         manager = TemplateManager(dataPath)
 
-        rating = RatingTemplate(manager, resourcePath, maimaiData.newestVersion)
+        rating = RatingTemplate(manager, resourcePath, maimaiData)
         score = ScoreTemplate(manager, resourcePath)
         level = LevelTemplate(manager, resourcePath)
         course = CourseTemplate(manager, resourcePath)

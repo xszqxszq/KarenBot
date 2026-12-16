@@ -690,15 +690,20 @@ class DivingFish(
         else
             music.charts[levelIndex]
         val achievement = (achievements * 10000).toInt()
+        val comboStatus = ComboStatus.of(fc)
         return Record(
             music = music,
             chart = chart,
             achievement = achievement,
-            comboStatus = ComboStatus.of(fc),
+            comboStatus = comboStatus,
             syncStatus = SyncStatus.of(fs),
             deluxeScore = dxScore,
             rate = rate,
-            rating = Rating.calc(chart, achievement)
+            rating = Rating.calc(
+                chart = chart,
+                achievement = achievement,
+                comboStatus = comboStatus
+            )
         )
     }
 

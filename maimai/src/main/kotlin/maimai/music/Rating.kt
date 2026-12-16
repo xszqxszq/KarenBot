@@ -8,6 +8,20 @@ import kotlin.math.min
  */
 object Rating {
     /**
+     * AP 加分规则起始版本
+     */
+    const val AP_BONUS_START_VERSION = 26000
+
+    /**
+     * 判断指定版本是否应用 AP 加分
+     *
+     * @param version 游戏版本
+     * @return 是否应用 AP 加分
+     */
+    fun usesApBonus(version: GameVersion): Boolean =
+        version.version >= AP_BONUS_START_VERSION
+
+    /**
      * 根据 Rating 分数获取颜色编号
      *
      * @param rating Rating 分数
@@ -29,22 +43,38 @@ object Rating {
     }
 
     /**
-     * 根据谱面信息和达成率计算单曲 Rating
+     * 根据谱面信息、达成率和 Combo 状态计算单曲 Rating
      *
      * @param chart 谱面信息
      * @param achievement 达成率
+     * @param comboStatus Combo 状态
+     * @param applyApBonus 是否应用 AP 加分
      * @return 单曲 Rating
      */
-    fun calc(chart: ChartInfo, achievement: Int): Int = calc(chart.levelValue, achievement)
+    fun calc(
+        chart: ChartInfo,
+        achievement: Int,
+        comboStatus: ComboStatus = ComboStatus.None,
+        applyApBonus: Boolean = true
+    ): Int = calc(chart.levelValue, achievement, comboStatus, applyApBonus)
 
     /**
-     * 根据定数和达成率计算单曲 Rating
+     * 根据定数、达成率和 Combo 状态计算单曲 Rating
+     *
+     * 开启 AP 加分时 AP 和 AP+ 会额外加 1
      *
      * @param levelValue 定数
      * @param achievement 达成率
+     * @param comboStatus Combo 状态
+     * @param applyApBonus 是否应用 AP 加分
      * @return 单曲 Rating
      */
-    fun calc(levelValue: Double, achievement: Int): Int {
+    fun calc(
+        levelValue: Double,
+        achievement: Int,
+        comboStatus: ComboStatus = ComboStatus.None,
+        applyApBonus: Boolean = true
+    ): Int {
         val baseRa = when (Rate[achievement]) {
             "d" -> 7.0
             "c" -> 8.0
@@ -62,7 +92,10 @@ object Rating {
             "sssp" -> 22.4
             else -> 0.0
         }
-        return (levelValue * baseRa * min(1005000, achievement) / 1000000.0).toIntFloor()
+        val rating = (
+            levelValue * baseRa * min(1005000, achievement) / 1000000.0
+        ).toIntFloor()
+        return rating + if (applyApBonus && comboStatus.isAP()) 1 else 0
     }
 
     /**

@@ -101,7 +101,7 @@ object ComboQuery {
         aliases("拟合定数", "拟合", "nh") {
             modification(
                 fitLevelValue = true,
-                sortBy = { -Rating.calc(it.chart.fitLevelValue, it.achievement) }
+                sortBy = { -it.rating }
             )
         }
         aliases("理想") {
@@ -114,7 +114,6 @@ object ComboQuery {
                     else -> {
                         rate = Rate.next(rate)
                         achievement = Rate.floor(rate)
-                        rating = Rating.calc(chart, achievement)
                     }
                 }
             })
@@ -396,6 +395,24 @@ object ComboQuery {
                 filter.modifier?.let { record.apply(it) }
             }
         }
+
+        val applyApBonus = Rating.usesApBonus(
+            filterNowVersion() ?: maimaiData.newestVersion
+        )
+        val fitLevelValue = isFitLevelValue()
+        if (!applyApBonus || fitLevelValue || any { it.modifier != null })
+            records.forEach { record ->
+                val levelValue = if (fitLevelValue)
+                    record.chart.fitLevelValue
+                else
+                    record.chart.levelValue
+                record.rating = Rating.calc(
+                    levelValue = levelValue,
+                    achievement = record.achievement,
+                    comboStatus = record.comboStatus,
+                    applyApBonus = applyApBonus
+                )
+            }
 
         val groupedFilters = groupBy { it.type }
         var filtered = records.filter { record ->
