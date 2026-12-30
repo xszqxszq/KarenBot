@@ -11,6 +11,7 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.withContext
 import xyz.xszq.bot.Plugin
 import xyz.xszq.bot.audio.touhou.Touhou
+import xyz.xszq.bot.audio.voice.PhoneticFilter
 import xyz.xszq.bot.audio.voice.TTSParser
 import xyz.xszq.bot.audio.voice.VoicePresets
 import xyz.xszq.bot.ffmpeg.FFMpegFileType
@@ -29,6 +30,7 @@ import java.io.File
 class Audio: Plugin() {
     lateinit var presets: VoicePresets
     lateinit var tts: TTSParser
+    lateinit var phoneticFilter: PhoneticFilter
     val touhou = Touhou(this)
 
     private companion object {
@@ -61,6 +63,10 @@ class Audio: Plugin() {
 
         tts = TTSParser(presets, localCurrentDirVfs["data/audio/otto"])
         tts.init()
+        phoneticFilter = PhoneticFilter.load(
+            path = "./config/sensitive-hard.yml",
+            toTokens = { tts.toPinyinTokens(it) }
+        )
         touhou.init()
 
         setRoute()
@@ -82,6 +88,16 @@ class Audio: Plugin() {
                     appendLine("注：文本字数需在120字以内。")
                 }.trim())
                 return@startsWith
+            }
+            val localMatch = phoneticFilter.match(text)
+            if (localMatch != null) {
+                logger.info {
+                    "[音频] 命中本地音素过滤，音节数 ${localMatch.termLength}"
+                }
+                if (phoneticFilter.shouldBlock()) {
+                    reply("检测到疑似违规内容，请检查输入")
+                    return@startsWith
+                }
             }
             if (!audit(text)) {
                 reply("检测到疑似违规内容，请检查输入")

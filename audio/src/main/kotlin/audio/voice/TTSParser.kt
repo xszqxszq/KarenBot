@@ -271,6 +271,16 @@ class TTSParser(
 
 
     /**
+     * 将输入文本解析为最终输出的拼音 token 列表
+     *
+     * @param text 输入文本
+     * @return 拼音 token 列表
+     */
+    fun toPinyinTokens(text: String): List<String> =
+        parse(text).filterIsInstance<Token.Final.Char>()
+            .map { it.file.baseNameWithoutCompoundExtension }
+
+    /**
      * 生成活字印刷
      *
      * @param text 输入文本
