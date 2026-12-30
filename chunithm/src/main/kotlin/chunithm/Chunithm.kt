@@ -19,7 +19,11 @@ import xyz.xszq.bot.chunithm.config.ChunithmConfig
 import xyz.xszq.bot.chunithm.controller.Controller
 import xyz.xszq.bot.chunithm.database.ChunithmMusicAliasTable
 import xyz.xszq.bot.chunithm.database.ChunithmMusicAliasVoteTable
+import xyz.xszq.bot.chunithm.database.ChunithmRecordHistoryTable
+import xyz.xszq.bot.chunithm.database.PlayerSnapshotHistoryTable
+import xyz.xszq.bot.chunithm.database.QueryEventHistoryTable
 import xyz.xszq.bot.chunithm.database.RhythmGameSettingsTable
+import xyz.xszq.bot.chunithm.database.ScoreUserMapTable
 import xyz.xszq.bot.chunithm.query.ComboQuery
 import xyz.xszq.bot.event.ChannelEvent
 import xyz.xszq.bot.event.Event
@@ -110,11 +114,19 @@ class Chunithm: Plugin() {
         // 数据库初始化
         transaction(database) {
             listOf(
-                ChunithmMusicAliasTable, ChunithmMusicAliasVoteTable
+                ChunithmMusicAliasTable, ChunithmMusicAliasVoteTable,
+                ScoreUserMapTable, PlayerSnapshotHistoryTable, QueryEventHistoryTable,
+                ChunithmRecordHistoryTable
             ).forEach { table ->
-                if (!table.exists())
-                    SchemaUtils.create(table)
+                SchemaUtils.createMissingTablesAndColumns(table)
             }
+        }
+        runCatching {
+            ScoreUserMapTable.warmUp()
+            PlayerSnapshotHistoryTable.warmUp(PlayerSnapshotHistoryTable.GAME_CHUNITHM)
+            ChunithmRecordHistoryTable.warmUp()
+        }.onFailure { e ->
+            logger.warn(e) { "[中二] 查分历史缓存预热失败" }
         }
 
         MarkdownTemplates.init(this)

@@ -9,7 +9,10 @@ import xyz.xszq.bot.llm.LLMClient
 import xyz.xszq.bot.maimai.Maimai
 import xyz.xszq.bot.maimai.api.LXNS
 import xyz.xszq.bot.maimai.api.MaimaiAPI
+import xyz.xszq.bot.maimai.database.MaimaiRecordHistoryTable
+import xyz.xszq.bot.maimai.database.PlayerSnapshotHistoryTable
 import xyz.xszq.bot.maimai.database.ProberBindTable
+import xyz.xszq.bot.maimai.database.QueryEventHistoryTable
 import xyz.xszq.bot.maimai.database.RhythmGameSettingsTable
 import xyz.xszq.bot.maimai.exception.*
 import xyz.xszq.bot.maimai.music.*
@@ -141,6 +144,14 @@ class MaimaiQuery(
             }
         }
         result.first.settings = mergeSettings(result.first.settings, user.settings)
+        recordHistory(
+            user = user,
+            backend = result.second,
+            queryType = QueryEventHistoryTable.TYPE_RATING,
+            player = result.first.player,
+            settings = result.first.settings,
+            records = result.first.oldRatingList + result.first.newRatingList
+        )
         return result
     }
 
@@ -161,6 +172,14 @@ class MaimaiQuery(
             backend.getPlayerRecords(user, musics)
         }
         result.first.settings = mergeSettings(result.first.settings, user.settings)
+        recordHistory(
+            user = user,
+            backend = result.second,
+            queryType = QueryEventHistoryTable.TYPE_MULTI,
+            player = result.first.player,
+            settings = result.first.settings,
+            records = result.first.records
+        )
         return result
     }
 
@@ -180,6 +199,13 @@ class MaimaiQuery(
         val result = queryBackends(user, listBackends(user)) { backend ->
             backend.getPlayerRecord(user, music)
         }
+        recordHistory(
+            user = user,
+            backend = result.second,
+            queryType = QueryEventHistoryTable.TYPE_SINGLE,
+            targetId = music.id,
+            records = result.first
+        )
         return result.first
     }
     /**
@@ -202,7 +228,71 @@ class MaimaiQuery(
         val response = result.first
         val backend = result.second
         response.settings = mergeSettings(response.settings, user.settings)
+        recordHistory(
+            user = user,
+            backend = backend,
+            queryType = QueryEventHistoryTable.TYPE_RECENT,
+            player = response.player,
+            settings = response.settings,
+            records = response.records
+        )
         return Pair(response, backend)
+    }
+
+    private suspend fun resolveHistoryOpenId(
+        user: UserQueryParams
+    ): String? = when {
+        user.isSelf -> user.event.sender.id
+        user is UserQueryParams.Username ->
+            ProberBindTable.findIdByValue("diving-fish", "username", user.username)
+        user is UserQueryParams.FriendCode ->
+            ProberBindTable.findIdByValue("lxns", "friend-code", user.friendCode)
+        else -> null
+    }
+
+    private suspend fun recordHistory(
+        user: UserQueryParams,
+        backend: MaimaiAPI,
+        queryType: Byte,
+        targetId: Int = 0,
+        player: PlayerInfo ?= null,
+        settings: PlayerSettings ?= null,
+        records: List<Record> = emptyList()
+    ) {
+        val openId = resolveHistoryOpenId(user) ?: return
+        val prober = MaimaiRecordHistoryTable.proberCode(backend.id)
+        val ts = (System.currentTimeMillis() / 1000L).toInt()
+        runCatching {
+            QueryEventHistoryTable.record(
+                openId = openId,
+                game = PlayerSnapshotHistoryTable.GAME_MAIMAI,
+                prober = prober,
+                queryType = queryType,
+                targetId = targetId,
+                ts = ts
+            )
+            player ?.let { info ->
+                PlayerSnapshotHistoryTable.recordIfChanged(
+                    openId = openId,
+                    game = PlayerSnapshotHistoryTable.GAME_MAIMAI,
+                    prober = prober,
+                    rating = info.rating * 100,
+                    level = info.course.toShort(),
+                    nickname = info.nickname,
+                    avatar = settings ?.avatar ?: 0,
+                    plate = settings ?.plate ?: 0,
+                    ts = ts
+                )
+            }
+            MaimaiRecordHistoryTable.recordChanges(
+                openId = openId,
+                prober = prober,
+                records = records,
+                ts = ts
+            )
+        }.onFailure { e ->
+            logger.warn(e) { "[舞萌] 保存查分历史失败" }
+        }
     }
 
     /**

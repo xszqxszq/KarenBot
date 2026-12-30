@@ -5,7 +5,10 @@ import kotlinx.coroutines.CancellationException
 import xyz.xszq.bot.chunithm.Chunithm
 import xyz.xszq.bot.chunithm.api.ChunithmAPI
 import xyz.xszq.bot.chunithm.api.LXNS
+import xyz.xszq.bot.chunithm.database.ChunithmRecordHistoryTable
+import xyz.xszq.bot.chunithm.database.PlayerSnapshotHistoryTable
 import xyz.xszq.bot.chunithm.database.ProberBindTable
+import xyz.xszq.bot.chunithm.database.QueryEventHistoryTable
 import xyz.xszq.bot.chunithm.database.RhythmGameSettingsTable
 import xyz.xszq.bot.chunithm.exception.*
 import xyz.xszq.bot.chunithm.music.*
@@ -149,6 +152,14 @@ class ChunithmQuery(
             }
         }
         result.first.settings = mergeSettings(result.first.settings, user.settings)
+        recordHistory(
+            user = user,
+            backend = result.second,
+            queryType = QueryEventHistoryTable.TYPE_RATING,
+            player = result.first.player,
+            settings = result.first.settings,
+            records = result.first.oldRatingList + result.first.newRatingList
+        )
         return result
     }
 
@@ -168,6 +179,14 @@ class ChunithmQuery(
             backend.getPlayerRecords(user, musics)
         }
         result.first.settings = mergeSettings(result.first.settings, user.settings)
+        recordHistory(
+            user = user,
+            backend = result.second,
+            queryType = QueryEventHistoryTable.TYPE_MULTI,
+            player = result.first.player,
+            settings = result.first.settings,
+            records = result.first.records
+        )
         return result
     }
 
@@ -185,6 +204,13 @@ class ChunithmQuery(
         val result = queryBackends(user, listBackends(user)) { backend ->
             backend.getPlayerRecord(user, music)
         }
+        recordHistory(
+            user = user,
+            backend = result.second,
+            queryType = QueryEventHistoryTable.TYPE_SINGLE,
+            targetId = music.id,
+            records = result.first
+        )
         return result.first
     }
     /**
@@ -207,7 +233,72 @@ class ChunithmQuery(
         val response = result.first
         val backend = result.second
         response.settings = mergeSettings(response.settings, user.settings)
+        recordHistory(
+            user = user,
+            backend = backend,
+            queryType = QueryEventHistoryTable.TYPE_RECENT,
+            player = response.player,
+            settings = response.settings,
+            records = response.records
+        )
         return Pair(response, backend)
+    }
+
+    private suspend fun resolveHistoryOpenId(
+        user: UserQueryParams
+    ): String? = when {
+        user.isSelf -> user.event.sender.id
+        user is UserQueryParams.Username ->
+            ProberBindTable.findIdByValue("diving-fish", "username", user.username)
+        user is UserQueryParams.FriendCode ->
+            ProberBindTable.findIdByValue("lxns", "chunithm-friend-code", user.friendCode)
+        else -> null
+    }
+
+    private suspend fun recordHistory(
+        user: UserQueryParams,
+        backend: ChunithmAPI,
+        queryType: Byte,
+        targetId: Int = 0,
+        player: PlayerInfo ?= null,
+        settings: PlayerSettings ?= null,
+        records: List<Record> = emptyList()
+    ) {
+        val openId = resolveHistoryOpenId(user) ?: return
+        val prober = ChunithmRecordHistoryTable.proberCode(backend.id)
+        val ts = (System.currentTimeMillis() / 1000L).toInt()
+        runCatching {
+            QueryEventHistoryTable.record(
+                openId = openId,
+                game = PlayerSnapshotHistoryTable.GAME_CHUNITHM,
+                prober = prober,
+                queryType = queryType,
+                targetId = targetId,
+                ts = ts
+            )
+            player ?.let { info ->
+                PlayerSnapshotHistoryTable.recordIfChanged(
+                    openId = openId,
+                    game = PlayerSnapshotHistoryTable.GAME_CHUNITHM,
+                    prober = prober,
+                    rating = (info.rating * 100).toInt(),
+                    level = info.level.toShort(),
+                    nickname = info.nickname,
+                    avatar = settings ?.avatar ?: 0,
+                    plate = settings ?.plate ?: 0,
+                    trophy = settings ?.trophy ?: 0,
+                    ts = ts
+                )
+            }
+            ChunithmRecordHistoryTable.recordChanges(
+                openId = openId,
+                prober = prober,
+                records = records,
+                ts = ts
+            )
+        }.onFailure { e ->
+            logger.warn(e) { "[中二] 保存查分历史失败" }
+        }
     }
 
     private suspend fun <T: Any, A: ChunithmAPI> queryBackends(

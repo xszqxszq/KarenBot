@@ -114,10 +114,19 @@ class Maimai: Plugin() {
             listOf(
                 QQBindTable, ProberBindTable, MaimaiMusicAliasTable, MaimaiMusicAliasVoteTable,
                 RhythmGameSettingsTable, ArcadeTable, ArcadeGroupTable, ArcadeGroupBindTable,
-                MaimaiGuessGameTable, DivingFishBindTable, RhythmGameTokens, MaimaiPreviewSettingsTable
+                MaimaiGuessGameTable, DivingFishBindTable, RhythmGameTokens, MaimaiPreviewSettingsTable,
+                ScoreUserMapTable, PlayerSnapshotHistoryTable, QueryEventHistoryTable,
+                MaimaiRecordHistoryTable
             ).forEach { table ->
                 SchemaUtils.createMissingTablesAndColumns(table)
             }
+        }
+        runCatching {
+            ScoreUserMapTable.warmUp()
+            PlayerSnapshotHistoryTable.warmUp(PlayerSnapshotHistoryTable.GAME_MAIMAI)
+            MaimaiRecordHistoryTable.warmUp()
+        }.onFailure { e ->
+            logger.warn(e) { "[舞萌] 查分历史缓存预热失败" }
         }
         api.start()
         scope.launch(cpuDispatcher) {
