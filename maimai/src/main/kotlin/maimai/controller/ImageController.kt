@@ -157,8 +157,10 @@ class ImageController(
             maimai.maimaiData.courses.values.forEach { course ->
                 put(course.name.toSimple().lowercase(), course)
             }
-            courseAliases.forEach { (id, aliases) ->
-                maimai.maimaiData.courses[id]?.let { course ->
+            courseAliases.forEach { (suffix, aliases) ->
+                maimai.maimaiData.courses.values.firstOrNull {
+                    it.id % 10000 == suffix
+                } ?.let { course ->
                     aliases.forEach { alias ->
                         put(alias.toSimple().lowercase(), course)
                     }
@@ -185,13 +187,15 @@ class ImageController(
             val course = maimai.maimaiData.courses.values.firstOrNull {
                 it.name.toSimple().lowercase() == name
             } ?: run {
-                courseAliases.firstNotNullOfOrNull { (id, aliases) ->
+                courseAliases.firstNotNullOfOrNull { (suffix, aliases) ->
                     if (aliases.any { it.toSimple().lowercase() == name })
-                        id
+                        suffix
                     else
                         null
-                } ?.let { id ->
-                    maimai.maimaiData.courses[id]
+                } ?.let { suffix ->
+                    maimai.maimaiData.courses.values.firstOrNull {
+                        it.id % 10000 == suffix
+                    }
                 }
             }
             course ?.let {
@@ -781,14 +785,14 @@ class ImageController(
          * 段位别名表
          */
         val courseAliases = buildMap {
-            put(552201, listOf("随机红初级", "随机expert初级", "红初级"))
-            put(552202, listOf("随机红中级", "随机expert中级", "红中级"))
-            put(552203, listOf("随机红上级", "随机expert上级", "红上级"))
-            put(552204, listOf("随机红超上级", "随机红超上", "随机expert超上级", "红超上级", "红超上"))
-            put(552301, listOf("随机紫初级", "随机初级", "随机master初级", "紫初级", "初级"))
-            put(552302, listOf("随机紫中级", "随机中级", "随机master中级", "紫中级", "中级"))
-            put(552303, listOf("随机紫上级", "随机上级", "随机master上级", "紫上级", "上级"))
-            put(552304, listOf("随机紫超上级", "随机紫超上", "随机超上级", "随机超上", "随机master超上级", "紫超上级", "紫超上", "超上"))
+            put(2201, listOf("随机红初级", "随机expert初级", "红初级"))
+            put(2202, listOf("随机红中级", "随机expert中级", "红中级"))
+            put(2203, listOf("随机红上级", "随机expert上级", "红上级"))
+            put(2204, listOf("随机红超上级", "随机红超上", "随机expert超上级", "红超上级", "红超上"))
+            put(2301, listOf("随机紫初级", "随机初级", "随机master初级", "紫初级", "初级"))
+            put(2302, listOf("随机紫中级", "随机中级", "随机master中级", "紫中级", "中级"))
+            put(2303, listOf("随机紫上级", "随机上级", "随机master上级", "紫上级", "上级"))
+            put(2304, listOf("随机紫超上级", "随机紫超上", "随机超上级", "随机超上", "随机master超上级", "紫超上级", "紫超上", "超上"))
         }
 
         /**

@@ -111,7 +111,9 @@ class MaimaiRecordHistoryTableTest: MaimaiDatabaseTest() {
             ts = 300
         )
         val eventCount = newSuspendedTransaction {
-            QueryEventHistoryTable.selectAll().count()
+            QueryEventHistoryTable.selectAll().where {
+                QueryEventHistoryTable.userId eq uid1
+            }.count()
         }
         assertEquals(1L, eventCount)
     }
