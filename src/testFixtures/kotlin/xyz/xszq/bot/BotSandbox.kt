@@ -15,9 +15,11 @@ import xyz.xszq.bot.event.MessageEvent
 import xyz.xszq.bot.message.MessageChain
 import xyz.xszq.bot.message.PlainText
 import xyz.xszq.bot.payload.markdown.MarkdownData
+import xyz.xszq.bot.service.Blacklist
 import xyz.xszq.bot.service.OpenAPI
 import xyz.xszq.bot.service.TencentCOS
 import xyz.xszq.bot.subscribe.SubscribeManager
+import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BotSandbox(
@@ -28,9 +30,17 @@ class BotSandbox(
     val replies = java.util.Collections.synchronizedList(mutableListOf<MessageEvent>())
     private val replyMap = java.util.concurrent.ConcurrentHashMap<String, MessageEvent>()
 
+    val blacklist = Blacklist(File.createTempFile("karenbot-blacklist-", ".txt").apply {
+        deleteOnExit()
+    })
+
     val control = object : RuntimeControl {
         override var debugLog: Boolean = false
-        override fun reloadConfig() {}
+        override fun reloadConfig() = blacklist.load()
+        override fun blockUser(openId: String): Boolean = blacklist.blockUser(openId)
+        override fun blockGroup(openId: String): Boolean = blacklist.blockGroup(openId)
+        override fun unblockUser(openId: String): Boolean = blacklist.unblockUser(openId)
+        override fun unblockGroup(openId: String): Boolean = blacklist.unblockGroup(openId)
     }
 
     private val dispatcher = StandardTestDispatcher(scope.testScheduler)
@@ -82,8 +92,9 @@ class BotSandbox(
             api = api,
             cos = cos,
             database = database,
-            subscribes = SubscribeManager(dispatcher),
-            control = control
+            subscribes = SubscribeManager(dispatcher, blacklist),
+            control = control,
+            blacklist = blacklist
         )
     }
 

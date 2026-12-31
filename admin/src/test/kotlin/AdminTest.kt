@@ -39,6 +39,7 @@ class AdminTest {
             testMsgMD(sandbox)
             testMsgQueue(sandbox)
             testRecall(sandbox)
+            testBlock(sandbox)
             testNonAdmin(sandbox)
             testAdminCheck(sandbox)
         } finally {
@@ -114,6 +115,46 @@ class AdminTest {
         coEvery { sandbox.pluginLoader.api.recallGroupMessage(any(), any()) } returns true
         val ok = sandbox.user(adminId) says "recall test-group msg-1"
         assertReplied(sandbox, ok, "撤回成功")
+    }
+
+    private suspend fun testBlock(sandbox: BotSandbox) {
+        val targetUser = "0123456789ABCDEF0123456789ABCDEF"
+        val targetGroup = "FEDCBA9876543210FEDCBA9876543210"
+
+        val bad = sandbox.user(adminId) says "/block user not-32-chars"
+        assertReplied(sandbox, bad, "使用方法：/block user/group 32位OpenID")
+
+        val addUser = sandbox.user(adminId) says "/block user ${targetUser.lowercase()}"
+        assertReplied(sandbox, addUser, "已将用户 $targetUser 加入黑名单。")
+        val dupUser = sandbox.user(adminId) says "/block user $targetUser"
+        assertReplied(sandbox, dupUser, "用户 $targetUser 已在黑名单中。")
+
+        val addGroup = sandbox.user(adminId) says "/block group $targetGroup"
+        assertReplied(sandbox, addGroup, "已将群 $targetGroup 加入黑名单。")
+
+        sandbox.clear()
+        sandbox.user("random-user") says "/block user $targetUser"
+        assertEquals(0, sandbox.replies.size)
+
+        sandbox.pluginLoader.subscribes.always("block-echo") {
+            reply("echo")
+        }
+        try {
+            sandbox.clear()
+            sandbox.user(targetUser) says "hi"
+            assertEquals(0, sandbox.replies.size)
+
+            sandbox.clear()
+            sandbox.group(targetGroup) says "hi"
+            assertEquals(0, sandbox.replies.size)
+
+            val rmUser = sandbox.user(adminId) says "/unblock user $targetUser"
+            assertReplied(sandbox, rmUser, "已将用户 $targetUser 移出黑名单。")
+            val rmGroup = sandbox.user(adminId) says "/unblock group $targetGroup"
+            assertReplied(sandbox, rmGroup, "已将群 $targetGroup 移出黑名单。")
+        } finally {
+            sandbox.pluginLoader.subscribes.stop("block-echo")
+        }
     }
 
     private suspend fun testNonAdmin(sandbox: BotSandbox) {

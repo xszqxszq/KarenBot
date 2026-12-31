@@ -9,6 +9,7 @@ import xyz.xszq.bot.event.Event
 import xyz.xszq.bot.llm.LLMClient
 import xyz.xszq.bot.message.FileManager
 import xyz.xszq.bot.payload.UsersMeResponse
+import xyz.xszq.bot.service.Blacklist
 import xyz.xszq.bot.service.OpenAPI
 import xyz.xszq.bot.service.TencentCOS
 import xyz.xszq.bot.subscribe.SubscribeManager
@@ -34,7 +35,8 @@ class PluginLoader(
     val llmClient: LLMClient? = null,
     val subscribes: SubscribeManager = SubscribeManager(),
     private val control: RuntimeControl,
-    botInfo: UsersMeResponse ?= null
+    botInfo: UsersMeResponse ?= null,
+    val blacklist: Blacklist = Blacklist()
 ) {
     val bot = Bot(api, cos, botInfo)
     val files = FileManager()

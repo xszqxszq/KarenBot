@@ -126,6 +126,8 @@ class WebhookDispatcher(
             }
             if (forwardTo(subject = data.author.id, body = body, call = call))
                 return@run null
+            if (pluginLoader.blacklist.isUserBlocked(data.author.id))
+                return@run null
             val images = downloadImages(data.attachments, pluginLoader.files, logger)
             val content = filter.filter(data.content)
             val message = MessageChain(content, images, attachments = data.attachments)
@@ -153,6 +155,9 @@ class WebhookDispatcher(
                     "${data.author.username}(${data.author.id})"
             }
             if (forwardTo(group = data.group, body = body, call = call))
+                return@run null
+            if (pluginLoader.blacklist.isGroupBlocked(data.group) ||
+                pluginLoader.blacklist.isUserBlocked(data.author.id))
                 return@run null
             val images = downloadImages(data.attachments, pluginLoader.files, logger)
             val content = filter.filter(data.content)
@@ -414,6 +419,10 @@ class WebhookDispatcher(
                 "Received: Interaction $group$user"
             }
             if (forwardTo(group = data.groupOpenId, body = body, call = call))
+                return@run null
+            if (data.groupOpenId ?.let { pluginLoader.blacklist.isGroupBlocked(it) } == true ||
+                data.groupMemberOpenId ?.let { pluginLoader.blacklist.isUserBlocked(it) } == true ||
+                data.userOpenId ?.let { pluginLoader.blacklist.isUserBlocked(it) } == true)
                 return@run null
             if (data.data.resolved.buttonData == null || data.data.resolved.buttonId == null) {
                 logger.warn { "未知的 Interaction：${data}" }

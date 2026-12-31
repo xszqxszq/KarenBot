@@ -11,6 +11,7 @@ import xyz.xszq.bot.message.MessageChain
 import xyz.xszq.bot.payload.AdminCheckRequest
 import xyz.xszq.bot.payload.MsgType
 import xyz.xszq.bot.payload.markdown.MarkdownData
+import xyz.xszq.bot.service.Blacklist
 import java.io.File
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
@@ -155,6 +156,53 @@ class Admin: Plugin(), AdminPlugin {
                 else
                     reply("撤回失败")
             }
+        }
+        // 拉黑用户或群
+        startsWith("block") { raw ->
+            if (isAdmin()) {
+                handleBlock(raw, block = true)
+            }
+        }
+        // 解除拉黑用户或群
+        startsWith("unblock") { raw ->
+            if (isAdmin()) {
+                handleBlock(raw, block = false)
+            }
+        }
+    }
+
+    private suspend fun MessageEvent.handleBlock(
+        raw: String,
+        block: Boolean
+    ) {
+        val cmd = if (block) "block" else "unblock"
+        val parts = raw.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (parts.size != 2 || !Blacklist.isValidOpenId(parts[1])) {
+            reply("使用方法：/$cmd user/group 32位OpenID")
+            return
+        }
+        val target = parts[0].lowercase()
+        val openId = parts[1].uppercase()
+        when (target) {
+            "user" -> {
+                val changed = if (block) control.blockUser(openId) else control.unblockUser(openId)
+                reply(when {
+                    block && changed -> "已将用户 $openId 加入黑名单。"
+                    block -> "用户 $openId 已在黑名单中。"
+                    changed -> "已将用户 $openId 移出黑名单。"
+                    else -> "用户 $openId 不在黑名单中。"
+                })
+            }
+            "group" -> {
+                val changed = if (block) control.blockGroup(openId) else control.unblockGroup(openId)
+                reply(when {
+                    block && changed -> "已将群 $openId 加入黑名单。"
+                    block -> "群 $openId 已在黑名单中。"
+                    changed -> "已将群 $openId 移出黑名单。"
+                    else -> "群 $openId 不在黑名单中。"
+                })
+            }
+            else -> reply("使用方法：/$cmd user/group 32位OpenID")
         }
     }
 

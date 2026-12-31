@@ -65,6 +65,10 @@ class LoadHarness(
         control = object : RuntimeControl {
             override var debugLog: Boolean = false
             override fun reloadConfig() {}
+            override fun blockUser(openId: String): Boolean = false
+            override fun blockGroup(openId: String): Boolean = false
+            override fun unblockUser(openId: String): Boolean = false
+            override fun unblockGroup(openId: String): Boolean = false
         }
     )
 

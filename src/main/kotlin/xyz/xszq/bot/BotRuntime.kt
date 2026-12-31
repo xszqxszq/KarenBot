@@ -28,9 +28,11 @@ import xyz.xszq.bot.llm.LLMClient
 import xyz.xszq.bot.llm.LLMConfig
 import xyz.xszq.bot.message.MessageChain
 import xyz.xszq.bot.message.PlainText
+import xyz.xszq.bot.service.Blacklist
 import xyz.xszq.bot.service.OpenAPI
 import xyz.xszq.bot.service.TencentCOS
 import xyz.xszq.bot.service.WordFilter
+import xyz.xszq.bot.subscribe.SubscribeManager
 import xyz.xszq.bot.util.Metrics
 import xyz.xszq.bot.util.json
 import xyz.xszq.bot.webhook.WebhookRouter
@@ -54,6 +56,7 @@ class BotRuntime : RuntimeControl {
 
     private val logger = KotlinLogging.logger {}
     private lateinit var pluginLoader: PluginLoader
+    private val blacklist = Blacklist(File("./config/blacklist.txt"))
 
     var forwardConfig: ForwardConfig ?= null
 
@@ -66,7 +69,16 @@ class BotRuntime : RuntimeControl {
 
         pluginLoader.api.reloadConfig(botConfig)
         this.forwardConfig = forwardConfig
+        blacklist.load()
     }
+
+    override fun blockUser(openId: String): Boolean = blacklist.blockUser(openId)
+
+    override fun blockGroup(openId: String): Boolean = blacklist.blockGroup(openId)
+
+    override fun unblockUser(openId: String): Boolean = blacklist.unblockUser(openId)
+
+    override fun unblockGroup(openId: String): Boolean = blacklist.unblockGroup(openId)
 
     /**
      * 启动 Bot
@@ -82,6 +94,7 @@ class BotRuntime : RuntimeControl {
             else listOf()
         }
         val llmConfig = loadLLMConfig()
+        blacklist.load()
 
         startMetricsServer(botConfig.metricsPort)
 
@@ -112,8 +125,10 @@ class BotRuntime : RuntimeControl {
             cos = cos,
             database = database,
             llmClient = llmClient,
+            subscribes = SubscribeManager(blacklist = blacklist),
             control = this,
-            botInfo = me
+            botInfo = me,
+            blacklist = blacklist
         )
         // 载入群与用户信息缓存
         pluginLoader.infoCache.load()

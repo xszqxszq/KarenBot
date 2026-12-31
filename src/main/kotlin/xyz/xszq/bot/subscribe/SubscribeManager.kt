@@ -3,6 +3,7 @@ package xyz.xszq.bot.subscribe
 import kotlinx.coroutines.*
 import xyz.xszq.bot.event.Event
 import xyz.xszq.bot.event.MessageEvent
+import xyz.xszq.bot.service.Blacklist
 import xyz.xszq.bot.util.Metrics
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -15,7 +16,8 @@ import kotlin.coroutines.CoroutineContext
  * @param dispatcher 订阅处理所在的调度器
  */
 class SubscribeManager(
-    private val dispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val blacklist: Blacklist ?= null
 ): CoroutineScope {
     override val coroutineContext: CoroutineContext = Job()
     private val plugins = ConcurrentHashMap<String, CopyOnWriteArrayList<Subscribe<Event>>>()
@@ -112,6 +114,8 @@ class SubscribeManager(
      */
     @OptIn(DelicateCoroutinesApi::class)
     suspend fun <E: Event> handle(event: E) = Metrics.time("karenbot.event.processing") {
+        if (blacklist ?.isBlocked(event) == true)
+            return@time
         supervisorScope {
             temp.values.forEach { subscribe ->
                 launchHandle("temporary") { subscribe.handle(event) }
